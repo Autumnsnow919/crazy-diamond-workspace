@@ -1,0 +1,25 @@
+# 疯狂钻石的实例配置样例：复制成 agent.conf 后逐项填写。没有任何密钥。
+AGENT_ID=crazy-diamond
+AGENT_NAME=疯狂钻石
+AGENT_FEISHU_NAME=疯狂钻石
+AGENT_ALIASES=疯狂钻石、Crazy Diamond
+OWNER_NAME=子谦
+OWNER_FULL_NAME=邓子谦
+OWNER_OPEN_ID=
+BOT_OPEN_ID=
+FEISHU_APP_ID=
+WORK_CHAT_ID=
+WORK_CHAT_NAME=
+RND_CHAT_ID=
+RND_CHAT_NAME=
+DEPLOY_DIR=/home/crazydiamond/crazy-diamond-deployment
+PANEL_PORT=3083
+GITHUB_REPO=Autumnsnow919/crazy-diamond-workspace
+MODEL_PROVIDER=tosky
+MODEL=claude-sonnet-5-5
+MAX_WORKERS=3
+PEER_BOTS=
+LISTEN_GROUPS=none
+OPEN_CHATS=oc_3b0e8c7133b655f5926a720659d9aa2e
+CVM_REGION=ap-seoul
+HARBOR=/home/crazydiamond/hvenv/bin/harbor

@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""大肥鱼：本机出题进度只读摘要。
+
+读取本机 Harbor 批次的 schedule.json / status.json / jobs/*/result.json，以及出题工具的有效验收记录。
+只输出计数，不输出题目内容。用法：
+  dafeiyu-progress [--batch 名称] [--benchmark TB4|TBS] [--date today|yesterday|YYYY-MM-DD] [--root /data/tb] [--json]
+"""
+import argparse, importlib.util, json, sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HERE / "deploy"))
+import agentconf  # noqa: E402
+CONF = agentconf.load()
+spec = importlib.util.spec_from_file_location("production_evidence", HERE / "tools" / "production-evidence.py")
+pe = importlib.util.module_from_spec(spec); spec.loader.exec_module(pe)
+SHANGHAI = timezone(timedelta(hours=8))
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--batch", default="")
+    ap.add_argument("--benchmark", default="", type=str.upper, choices=["", "TB4", "TBS"])
+    ap.add_argument("--date", default="", help="today / yesterday / YYYY-MM-DD（上海时间）；不填为全部")
+    ap.add_argument("--root", default=CONF.get("PRODUCTION_ROOT") or "/data/tb")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    now = datetime.now(SHANGHAI)
+    day = {"today": now.date().isoformat(), "yesterday": (now - timedelta(days=1)).date().isoformat()}.get(a.date, a.date)
+    snap = pe.production_snapshot({"batch": a.batch, "benchmark": a.benchmark, "date": day}, root=Path(a.root))
+    batches = [dict(name=b["name"], updated=b["updated"], archived=b["archived"], tasks=len(b["tasks"]),
+                    tasks_all_runs_clean=len(b["evaluated"]), **b["counts"]) for b in snap["batches"]]
+    out = dict(host_root=a.root, as_of=now.isoformat(timespec="seconds"), date=day or "all", batch=a.batch or "all",
+               benchmark=a.benchmark or "all", batches=batches, authoring_kits_found=snap["kits"],
+               accepted_valid_stamps=len(set(snap["accepted"])), unreadable_records=snap["warnings"])
+    if a.json:
+        print(json.dumps(out, ensure_ascii=False, indent=1)); return
+    print(f"截至 {out['as_of']}（上海时间），根目录 {a.root}，日期={out['date']}，批次={out['batch']}，题库={out['benchmark']}")
+    if not batches:
+        print("没有找到符合条件的批次。")
+    for b in batches:
+        flag = "（已中止）" if b["archived"] else ""
+        print(f"- {b['name']}{flag}：计划作业 {b['planned']}，涉及题目 {b['tasks']}；有结果记录 {b['recorded']}，"
+              f"已结束作业 {b['closed_jobs']}（其中在所选日期结束 {b['finished']}）；试验完成 {b['complete']}、出错 {b['errors']}、"
+              f"在跑 {b['running']}；所有评测都干净完成的题 {b['tasks_all_runs_clean']}。最后更新 {b['updated'] or '未知'}")
+    print(f"出题工具：找到 {out['authoring_kits_found']} 套；有效验收盖章（按题去重）{out['accepted_valid_stamps']} 道。"
+          + ("" if out['authoring_kits_found'] else "本机没有出题工具，验收数无法从本机核实。"))
+    if out["unreadable_records"]:
+        print(f"注意：有 {out['unreadable_records']} 处记录读不了或格式不对，数字可能偏少。")
+
+if __name__ == "__main__":
+    sys.exit(main())

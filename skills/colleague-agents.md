@@ -44,3 +44,9 @@ AI 同事的请求按「同事 Agent 协作」规则接单，只能做只读查�
 - 找 open_id：人用群成员列表（lark-cli api GET /open-apis/im/v1/chats/<群ID>/members --as bot）。机器人不在成员列表里，要从群里有人 @ 过它的那条消息里取：用 lark-cli api GET /open-apis/im/v1/messages/<消息ID> --as bot 读原始消息，mentions 里每一项的 id 就是它的 open_id。消息发送人里 cli_ 开头的是应用 ID，不能用来 @。
 - 发出后读回这条消息，确认 mentions 里有对方；没有就是 @ 没生效，改好再发，并说明上一条 @ 没成功。
 
+
+## 机器人派来的单，消息要自己发（2026-11-24）
+
+系统只替真人触发的工单自动发确认、提问和结果；大肥鱼、白金之星、疯狂钻石这些机器人派来的单，系统一条都不会替你发，你写在工单里的提问别人也看不到。所以这类单：
+- 确认、进度、交回、提问都自己用 lark-cli 发到那条委托消息的话题里：lark-cli im +messages-reply --as bot --message-id <委托消息ID> --reply-in-thread --text "…"。
+- 要人拍板的问题（口径冲突、要改 instruction、要花钱），在话题里 @ 负责人问（写法见「怎么 @ 人和 AI 同事」），问完先做不依赖答案的部分，不要停着等。

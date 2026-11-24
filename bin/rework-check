@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """返修自测：对比原题和修好的题，查有没有越界改动，再在本机跑 Oracle 3 次、NOP 1 次。
 
-  rework-check <交接目录> <批次/机器> <题名> [<题名> ...]
-  例：rework-check /srv/tb21-rework/d1123-a delivery-20261123/S42 leie-screening-desk
+  rework-check <任务名> <批次/机器> <题名> [<题名> ...]
+  例：rework-check d1124-d delivery-20261124/S45 leie-screening-desk
 
-结果写进 <交接目录>/out/REPAIR.json 的 <批次/机器>::<题名>.selftest，同时打印。
+原题：/srv/tb21-rework/待返修/<任务名>/<批次/机器>/；修好的题：/srv/tb21-rework/已返修/<任务名>/<批次/机器>/。
+结果写进 已返修/<任务名>/REPAIR.json 的 <批次/机器>::<题名>.selftest，同时打印。
 越界 = 改了 instruction.md、environment/ 或 task.toml 里 [metadata] 以外的部分。
 """
 import filecmp, glob, json, os, subprocess, sys, tomllib
@@ -16,6 +17,7 @@ for line in (HERE.parent / "agent.conf").read_text(encoding="utf-8").splitlines(
     if "=" in line and not line.lstrip().startswith("#"):
         k, v = line.split("=", 1); CONF[k.strip()] = v.split("#")[0].strip().strip("'\"")
 HARBOR = CONF.get("HARBOR") or "harbor"
+REWORK = Path(os.environ.get("HWQC_REWORK") or "/srv/tb21-rework")
 
 
 def task_dir(root, name):
@@ -69,21 +71,21 @@ def run(kind, n, tdir, outdir):
 def main():
     if len(sys.argv) < 4:
         sys.exit(__doc__)
-    base, pkg, names = Path(sys.argv[1]), sys.argv[2], sys.argv[3:]
-    rin, rout = base / "in" / pkg, base / "out" / pkg
-    rf = base / "out" / "REPAIR.json"
+    job, pkg, names = sys.argv[1].rstrip("/").split("/")[-1], sys.argv[2], sys.argv[3:]
+    rin, rout = REWORK / "待返修" / job / pkg, REWORK / "已返修" / job / pkg
+    rf = REWORK / "已返修" / job / "REPAIR.json"
     rep = json.load(open(rf)) if rf.exists() else {}
     for name in names:
         a, b = task_dir(rin, name), task_dir(rout, name)
         if not a or not b:
-            print(f"{name}：in/ 或 out/ 里找不到这道题"); continue
+            print(f"{name}：待返修/ 或 已返修/ 里找不到这道题（已返修里要先整题复制过来再改）"); continue
         ch = changed(a, b)
         over = [r for _, r in ch if r == "instruction.md" or r.startswith("environment/")]
         if (a / "task.toml").exists() and toml_runtime_changed(a, b):
             over.append("task.toml（metadata 以外）")
         st = dict(changes=[f"{k} {r}" for k, r in ch], overreach=over)
         if not over:
-            work = base / "selftest" / pkg / name
+            work = Path.home() / "rework-selftest" / job / pkg / name
             st["oracle"] = run("oracle", 3, b, work)
             st["nop"] = run("nop", 1, b, work)
             ok_o = len(st["oracle"]) == 3 and all(x["reward"] == 1.0 for x in st["oracle"])

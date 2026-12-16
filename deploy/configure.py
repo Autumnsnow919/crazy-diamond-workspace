@@ -92,9 +92,9 @@ RULES_TEMPLATE = [
 RULES = [{**r, "name": agentconf.render(r["name"], CONF), "instruction": agentconf.render(r["instruction"], CONF)} for r in RULES_TEMPLATE]
 
 POLICY_FEISHU = {
-    # 能直接派活的人：HW + 研发组（新）群成员（启动时和点「立即同步」时从群里同步）；未配置研发组则同步主工作群。
+    # 能直接派活的人：主负责人和管理面板登记的人，群成员身份不授予审批权。
     "allowed": [OWNER],
-    "syncChat": (RND_CHAT if RND_CHAT["chatId"] else WORK_CHAT)["chatId"],
+    "syncChat": "",  # 当前负责人不在主工作群，保留显式名单，不能用群成员覆盖。
     # 登记的 AI 同事机器人（应用 ID cli_xxx 或 open_id）：只有名单里的机器人发来的消息才会交给判断。
     # 来自 agent.conf 的 PEER_BOTS（「ID:名字」用分号隔开），面板里另加的也保留。
     "bots": [{"id": i.strip(), "name": n.strip()[:100]} for i, _, n in
